@@ -68,20 +68,28 @@ const MENU = [
     id: "special-anwamoo",
     category: "specials",
     name: "Special Anwamoo",
-    description: "Anwamoo with your choice of egg and sausage or fried chicken.",
+    description: "Choose your rice serving and add eggs, sausage or fried chicken.",
     price: 10,
     image: "Special Anwamoo 10.jpg",
     alt: "Special Anwamoo from Chairman's Choice",
     promo: true,
     customizations: [
       {
-        id: "egg",
-        label: "Egg",
+        id: "rice-serving",
+        label: "Rice serving",
+        hidePriceDelta: true,
         choices: [
-          { value: "none", label: "No egg", price: 0 },
-          { value: "fried", label: "Fried egg", price: 3 },
-          { value: "cooked", label: "Cooked egg", price: 3 }
+          { value: "10", label: "GH₵10 serving", price: 0 },
+          { value: "15", label: "GH₵15 serving", price: 5 },
+          { value: "20", label: "GH₵20 serving", price: 10 }
         ]
+      },
+      {
+        id: "egg",
+        type: "quantity",
+        label: "Number of eggs (GH₵3 each)",
+        summaryLabel: "Eggs",
+        unitPrice: 3
       },
       {
         id: "protein",
@@ -144,12 +152,10 @@ const MENU = [
       },
       {
         id: "egg",
-        label: "Egg",
-        choices: [
-          { value: "none", label: "No egg", price: 0 },
-          { value: "fried", label: "Fried egg", price: 3 },
-          { value: "cooked", label: "Cooked egg", price: 3 }
-        ]
+        type: "quantity",
+        label: "Number of eggs (GH₵3 each)",
+        summaryLabel: "Eggs",
+        unitPrice: 3
       },
       {
         id: "bread",
@@ -245,6 +251,9 @@ function saveCart() {
 function getLinePrice(line) {
   const product = MENU.find((item) => item.id === line.productId);
   const extras = (product.customizations || []).reduce((total, group) => {
+    if (group.type === "quantity") {
+      return total + ((line.selections || {})[group.id] || 0) * group.unitPrice;
+    }
     const choice = group.choices.find((option) => option.value === (line.selections || {})[group.id]);
     return total + (choice ? choice.price : 0);
   }, 0);
@@ -254,6 +263,13 @@ function getLinePrice(line) {
 function normalizeSelections(product, selections = {}) {
   return (product.customizations || []).reduce((normalized, group) => {
     const value = selections[group.id];
+    if (group.type === "quantity") {
+      const quantity = Number(value);
+      normalized[group.id] = Number.isInteger(quantity) && quantity >= 0
+        ? quantity
+        : value === "fried" || value === "cooked" ? 1 : 0;
+      return normalized;
+    }
     const validChoice = group.choices.some((choice) => choice.value === value);
     normalized[group.id] = validChoice ? value : group.choices[0].value;
     return normalized;
@@ -263,9 +279,14 @@ function normalizeSelections(product, selections = {}) {
 function getSelectionSummary(product, line) {
   return (product.customizations || []).flatMap((group) => {
     const value = (line.selections || {})[group.id];
+    if (group.type === "quantity") {
+      return value > 0
+        ? [`${group.summaryLabel || group.label}: ${value}${value === 1 ? " egg" : " eggs"} (+${formatPrice(value * group.unitPrice)})`]
+        : [];
+    }
     const choice = group.choices.find((option) => option.value === value);
     if (!choice || choice.value === "none") return [];
-    return [`${group.label}: ${choice.label}${choice.price ? ` (+${formatPrice(choice.price)})` : ""}`];
+    return [`${group.label}: ${choice.label}${choice.price && !group.hidePriceDelta ? ` (+${formatPrice(choice.price)})` : ""}`];
   });
 }
 
@@ -286,10 +307,13 @@ function renderMenu(category = "all") {
     ? `<div class="customize-options">
             <p class="customize-title">Choose your options</p>
             <div class="menu-options">
-              ${item.customizations.map((group) => `
+              ${item.customizations.map((group) => group.type === "quantity" ? `
+                <label class="field">${group.label}
+                  <input class="customization-input" data-option="${group.id}" type="number" min="0" step="1" value="0" required inputmode="numeric" aria-label="${group.label} for ${item.name}">
+                </label>` : `
                 <label class="field">${group.label}
                   <select class="addon-select" data-option="${group.id}" aria-label="${group.label} for ${item.name}">
-                    ${group.choices.map((choice) => `<option value="${choice.value}">${choice.label}${choice.price ? ` (+${formatPrice(choice.price)})` : ""}</option>`).join("")}
+                    ${group.choices.map((choice) => `<option value="${choice.value}">${choice.label}${choice.price && !group.hidePriceDelta ? ` (+${formatPrice(choice.price)})` : ""}</option>`).join("")}
                   </select>
                 </label>`).join("")}
             </div>
@@ -363,10 +387,15 @@ menuGrid.addEventListener("click", (event) => {
 
   const card = button.closest(".menu-card");
   const product = MENU.find((item) => item.id === button.dataset.add);
+  const eggCountInput = card.querySelector(".customization-input");
+  if (eggCountInput && !eggCountInput.checkValidity()) {
+    eggCountInput.reportValidity();
+    return;
+  }
   const pepper = product.customizations ? "No pepper" : card.querySelector(".pepper-select").value;
   const selections = product.customizations
-    ? normalizeSelections(product, [...card.querySelectorAll(".addon-select")].reduce((selected, select) => {
-      selected[select.dataset.option] = select.value;
+    ? normalizeSelections(product, [...card.querySelectorAll(".addon-select, .customization-input")].reduce((selected, input) => {
+      selected[input.dataset.option] = input.value;
       return selected;
     }, {}))
     : {};
