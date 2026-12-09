@@ -89,8 +89,8 @@ const MENU = [
         choices: [
           { value: "none", label: "No extra", price: 0 },
           { value: "sausage", label: "Sausage", price: 3 },
-          { value: "chicken-small", label: "Fried chicken (small)", price: 3 },
-          { value: "chicken-large", label: "Fried chicken (large)", price: 5 }
+          { value: "chicken-small", label: "Fried chicken (small)", price: 5 },
+          { value: "chicken-large", label: "Fried chicken (large)", price: 10 }
         ]
       },
       {
@@ -122,6 +122,26 @@ const MENU = [
     alt: "Special Hot Tea from Chairman's Choice",
     promo: true,
     customizations: [
+      {
+        id: "drink",
+        label: "Tea or drink",
+        choices: [
+          { value: "milo", label: "Milo", price: 0 },
+          { value: "this-way", label: "This Way", price: 0 },
+          { value: "cowbell-coffee", label: "Cowbell Coffee", price: 0 },
+          { value: "lipton", label: "Lipton", price: 0 }
+        ]
+      },
+      {
+        id: "sugar",
+        label: "Sugar level",
+        choices: [
+          { value: "no-sugar", label: "No sugar", price: 0 },
+          { value: "low-sugar", label: "Low sugar", price: 0 },
+          { value: "regular-sugar", label: "Regular sugar", price: 0 },
+          { value: "extra-sugar", label: "Extra sugar", price: 0 }
+        ]
+      },
       {
         id: "egg",
         label: "Egg",
@@ -264,7 +284,7 @@ function renderMenu(category = "all") {
           <p class="menu-description">${item.description}</p>
           ${item.customizations
     ? `<div class="customize-options">
-            <p class="customize-title">Choose your extras</p>
+            <p class="customize-title">Choose your options</p>
             <div class="menu-options">
               ${item.customizations.map((group) => `
                 <label class="field">${group.label}
